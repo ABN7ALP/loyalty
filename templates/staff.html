@@ -1,0 +1,94 @@
+{% extends "base.html" %}
+{% block title %}الكاشير — {{ s.cafe_name }}{% endblock %}
+{% block head %}
+<style>
+.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}
+.cam{position:relative;border-radius:22px;overflow:hidden;background:#111;aspect-ratio:4/3}
+.cam video{width:100%;height:100%;object-fit:cover;display:block}
+.cam .frame{position:absolute;inset:18%;border:3px solid #fff9;border-radius:18px;box-shadow:0 0 0 999px #0006}
+.cam .hint{position:absolute;bottom:10px;inset-inline:0;text-align:center;color:#fff;font-size:14px}
+.cam .off{position:absolute;inset:0;display:grid;place-items:center;color:#fff;text-align:center;padding:20px}
+.manual{display:flex;gap:8px;margin-top:12px}
+.manual input{flex:1;height:54px;border-radius:16px;border:1px solid var(--line);background:#fff;padding:0 14px;font-size:22px;letter-spacing:6px;text-align:center}
+.manual button{width:110px}
+.cust{margin-top:14px}
+.chd{display:flex;align-items:center;gap:12px}.av{width:52px;height:52px;border-radius:50%;background:var(--cop);color:#fff;display:grid;place-items:center;font-weight:800;font-size:22px}
+.chd b{font-size:20px;display:block}
+.dots{display:flex;gap:6px;flex-wrap:wrap;margin:14px 0}.dot{width:34px;height:34px;border-radius:10px;background:var(--line)}.dot.on{background:var(--cop)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.hist{margin-top:16px;font-size:14px}.hist div{padding:6px 0;border-bottom:1px solid var(--line);display:flex;justify-content:space-between}
+dialog{border:0;border-radius:20px;padding:20px;max-width:360px}dialog::backdrop{background:#0006}
+</style>
+{% endblock %}
+{% block body %}
+<main class="wrap">
+  <div class="top"><div><h1 style="font-size:24px;margin:0">{{ s.cafe_name }}</h1><span class="mut small">شاشة الكاشير</span></div><a href="/logout" class="small">خروج</a></div>
+
+  <div class="cam" id="cam">
+    <video id="v" playsinline muted></video><div class="frame"></div><div class="hint">وجّه الكاميرا على كود الزبون</div>
+    <div class="off" id="off"><div><button class="btn a" id="camBtn" style="width:auto;padding:0 24px">📷 شغّل الكاميرا</button><p class="small" id="camMsg" style="opacity:.8"></p></div></div>
+  </div>
+  <canvas id="cv" hidden></canvas>
+  <form class="manual" id="manual"><input id="codeIn" inputmode="numeric" maxlength="7" placeholder="أو الرقم: 123456" aria-label="رقم البطاقة"><button class="btn p">بحث</button></form>
+
+  <section class="box cust" id="cust" hidden>
+    <div class="chd"><span class="av" id="cAv"></span><div><b id="cName"></b><span class="mut small" id="cMeta"></span></div></div>
+    <div class="dots" id="cDots"></div>
+    <div class="grid2">
+      <button class="btn a" id="s1">☕ + ختم</button>
+      <button class="btn o" id="s2">+ ختمين</button>
+      <button class="btn ok" id="rd" style="grid-column:1/-1" hidden>🎁 سلّم المشروب المجاني</button>
+      <button class="btn bad" id="undo">↶ تراجع عن آخر ختم</button>
+      <button class="btn o" id="next">زبون تاني</button>
+    </div>
+  </section>
+
+  <section class="hist" id="hist"></section>
+</main>
+<dialog id="dlg"><p id="dlgT" style="margin-top:0;font-size:17px"></p><div class="grid2"><button class="btn a" id="dlgY">تأكيد</button><button class="btn o" id="dlgN">إلغاء</button></div></dialog>
+{% endblock %}
+{% block script %}
+<script src="/static/jsQR.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s);
+let cur=null,stream=null,scanning=false,lastScan="",lastAt=0;
+const hist=[];
+function ask(t){return new Promise(r=>{$("#dlgT").textContent=t;const d=$("#dlg");d.showModal();$("#dlgY").onclick=()=>{d.close();r(true)};$("#dlgN").onclick=()=>{d.close();r(false)}})}
+function addHist(t){const d=new Date();hist.unshift(`<div><span>${t.replace(/[<>&]/g,"")}</span><span class="mut">${d.getHours()}:${String(d.getMinutes()).padStart(2,"0")}</span></div>`);$("#hist").innerHTML=hist.slice(0,15).join("")}
+function show(c){cur=c;$("#cust").hidden=false;const nm=c.name||"زبون";$("#cAv").textContent=nm.slice(0,1);$("#cName").textContent=nm;
+  $("#cMeta").textContent=`رقم ${c.code} · ${c.full?"مكتملة 🎁":c.stamps+" من "+c.need} · مجانيات سابقة: ${c.rewards}`;
+  $("#cDots").innerHTML=Array.from({length:c.need},(_,i)=>`<span class="dot ${i<c.stamps?"on":""}"></span>`).join("");
+  $("#rd").hidden=!c.full;$("#s1").disabled=c.full;$("#s2").disabled=c.full||c.need-c.stamps<2;
+  $("#cust").scrollIntoView({behavior:"smooth",block:"nearest"})}
+async function api(path,body){const r=await fetch(path,{method:body?"POST":"GET",headers:{"Content-Type":"application/json"},body:body?JSON.stringify(body):undefined});
+  if(r.status==401){location.href="/staff";throw 0}const d=await r.json().catch(()=>({}));return {ok:r.ok,status:r.status,d}}
+async function lookup(q){const {ok,d}=await api("/api/staff/card?q="+encodeURIComponent(q));if(!ok){toast(d.error||"ما لقينا البطاقة");return}
+  show(d);if(navigator.vibrate)navigator.vibrate(60)}
+async function stamp(n,force){if(!cur)return;const {ok,d}=await api("/api/staff/stamp",{token:cur.token,count:n,force:!!force});
+  if(!ok){if(d.confirm&&await ask(d.error))return stamp(n,true);toast(d.error||"صار خطأ");if(d.card)show(d.card);return}
+  show(d);toast(d.full?"🎁 اكتملت! المرة الجاية مجاني":`✓ انضاف ${n>1?"ختمين":"ختم"} (${d.stamps} من ${d.need})`);addHist(`ختم ${n>1?"×2 ":""}— ${cur.name||cur.code}`)}
+$("#s1").onclick=()=>stamp(1);$("#s2").onclick=()=>stamp(2);
+$("#rd").onclick=async()=>{if(!await ask("تسليم المشروب المجاني وتصفير البطاقة؟"))return;const {ok,d}=await api("/api/staff/redeem",{token:cur.token});
+  if(!ok)return toast(d.error);show(d);toast("🎁 تم التسليم، صحتين!");addHist(`مجاني 🎁 — ${cur.name||cur.code}`)};
+$("#undo").onclick=async()=>{if(!await ask("التراجع عن آخر ختم لهالزبون؟"))return;const {ok,d}=await api("/api/staff/undo",{token:cur.token});
+  if(!ok)return toast(d.error);show(d);toast("↶ تم التراجع");addHist(`تراجع — ${cur.name||cur.code}`)};
+$("#next").onclick=()=>{cur=null;$("#cust").hidden=true;$("#codeIn").value="";lastScan="";window.scrollTo({top:0,behavior:"smooth"})};
+$("#manual").onsubmit=e=>{e.preventDefault();const v=$("#codeIn").value.replace(/\D/g,"");if(v.length!==6)return toast("الرقم 6 خانات");lookup(v)};
+
+/* الكاميرا */
+const v=$("#v"),cv=$("#cv"),cx=cv.getContext("2d",{willReadFrequently:true});
+async function startCam(){
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){$("#camMsg").textContent="الكاميرا بدها رابط https — استعمل الرقم تحت";return}
+  try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:"environment",width:{ideal:1280}}});v.srcObject=stream;await v.play();$("#off").hidden=true;scanning=true;requestAnimationFrame(tick)}
+  catch(e){$("#camMsg").textContent="ما انسمح بالكاميرا — اسمحلها من إعدادات المتصفح، أو استعمل الرقم تحت"}}
+function tick(){if(!scanning)return;
+  if(v.readyState===v.HAVE_ENOUGH_DATA){const w=Math.min(640,v.videoWidth),h=Math.round(v.videoHeight*w/v.videoWidth);cv.width=w;cv.height=h;cx.drawImage(v,0,0,w,h);
+    const img=cx.getImageData(0,0,w,h);const code=jsQR(img.data,w,h,{inversionAttempts:"dontInvert"});
+    if(code&&code.data){const t=code.data.trim();const now=Date.now();if(t!==lastScan||now-lastAt>4000){lastScan=t;lastAt=now;lookup(t)}}}
+  setTimeout(()=>requestAnimationFrame(tick),180)}
+$("#camBtn").onclick=startCam;
+document.addEventListener("visibilitychange",()=>{if(document.hidden&&stream){stream.getTracks().forEach(t=>t.stop());stream=null;scanning=false;$("#off").hidden=false}});
+}
+</script>
+{% endblock %}

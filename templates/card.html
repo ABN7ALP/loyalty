@@ -1,0 +1,112 @@
+{% extends "base.html" %}
+{% block title %}بطاقتي — {{ s.cafe_name }}{% endblock %}
+{% block head %}
+<link rel="manifest" href="/c/{{ c.token }}/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/icon.svg">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="{{ s.cafe_name }}">
+{% endblock %}
+{% block body %}
+<main class="wrap">
+  <div class="lcard" id="card">
+    <div class="lhd"><div><small>بطاقة ولاء</small><b>{{ s.cafe_name }}</b></div><img src="/icon.svg" alt="" width="42" height="42" style="border-radius:12px"></div>
+    <div class="cups" id="cups" style="grid-template-columns:repeat({{ 4 if s.stamps_needed > 6 else 3 }},1fr)" aria-live="polite"></div>
+    <div class="lmeta"><span id="count"></span><span>{{ c.name or '' }}</span></div>
+    <div class="full" id="full" hidden>🎁 {{ s.reward_text }} — فرجي البطاقة للكاشير</div>
+    <div class="qrbox" aria-label="باركود البطاقة">{{ qr | safe }}</div>
+    <div class="code" dir="ltr">{{ c.code[:3] }} {{ c.code[3:] }}</div>
+  </div>
+
+  <p class="mut small" style="text-align:center;margin:12px 0 0">فرجي هالكود للكاشير مع كل طلب، وبينضافلك ختم.</p>
+
+  <div class="actions">
+    <button class="btn a" id="installBtn" hidden>📌 احفظ البطاقة عالشاشة الرئيسية</button>
+    <div class="box small" id="iosTip" hidden>
+      <b>لتحفظ البطاقة عالآيفون:</b> اكبس زر المشاركة <span aria-hidden="true">⬆️</span> تحت بسفاري، وبعدين <b>«إضافة إلى الشاشة الرئيسية»</b>.
+    </div>
+    <button class="btn p" id="pushBtn" hidden>🔔 فعّل التذكيرات والعروض</button>
+    <p class="mut small" id="pushNote" hidden style="margin:0;text-align:center"></p>
+    <button class="btn o" id="editBtn">✏️ معلوماتي (الاسم وعيد الميلاد)</button>
+  </div>
+
+  <form class="box" id="editForm" hidden style="margin-top:12px">
+    <label class="fld"><span>الاسم</span><input name="name" maxlength="40" value="{{ c.name or '' }}"></label>
+    <div class="fld"><span>عيد الميلاد</span>
+      <div class="row">
+        <select name="d" aria-label="اليوم"><option value="">اليوم</option>{% for d in range(1,32) %}<option value="{{ '%02d'|format(d) }}" {% if c.birthday and c.birthday[3:]=='%02d'|format(d) %}selected{% endif %}>{{ d }}</option>{% endfor %}</select>
+        <select name="m" aria-label="الشهر"><option value="">الشهر</option>{% for m in ["كانون الثاني","شباط","آذار","نيسان","أيار","حزيران","تموز","آب","أيلول","تشرين الأول","تشرين الثاني","كانون الأول"] %}<option value="{{ '%02d'|format(loop.index) }}" {% if c.birthday and c.birthday[:2]=='%02d'|format(loop.index) %}selected{% endif %}>{{ m }}</option>{% endfor %}</select>
+      </div></div>
+    <label class="fld"><span>رقم الموبايل (اختياري — للتذكير عالواتساب)</span><input name="phone" inputmode="tel" dir="ltr" style="text-align:right" value="{{ c.phone or '' }}"></label>
+    <button class="btn p">حفظ</button>
+  </form>
+  <p class="mut small" style="text-align:center;margin-top:18px">إجمالي أختامك: <b id="total">{{ c.total_stamps }}</b> · مشروبات مجانية أخدتها: <b id="rewards">{{ c.rewards }}</b></p>
+</main>
+{% endblock %}
+{% block script %}
+<script>
+{
+const TOKEN={{ c.token|tojson }}, VAPID={{ vapid|tojson }};
+const CUP='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 9h12v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5z"/><path d="M16 10h1.5a2.5 2.5 0 0 1 0 5H16"/><path d="M8 3c0 1 1 1.5 1 2.5M12 3c0 1 1 1.5 1 2.5"/></svg>';
+let state={stamps:{{ c.stamps }},need:{{ s.stamps_needed }}};
+function draw(prev){
+  const box=document.getElementById("cups");let h="";
+  for(let i=0;i<state.need;i++){const on=i<state.stamps;
+    h+=`<div class="cup ${on?"on":""} ${on&&prev!=null&&i>=prev?"pop":""}" aria-label="${on?"ختم":"فاضي"}">${CUP}</div>`}
+  box.innerHTML=h;
+  const full=state.stamps>=state.need;
+  document.getElementById("count").textContent=full?"اكتملت الأختام!":`${state.stamps} من ${state.need} — باقيلك ${state.need-state.stamps} للمجاني 🎁`;
+  document.getElementById("full").hidden=!full;
+}
+draw();
+async function refresh(){
+  try{const r=await fetch(`/api/card/${TOKEN}`,{cache:"no-store"});if(!r.ok)return;const d=await r.json();
+    const prev=state.stamps;const changed=d.stamps!==prev||d.need!==state.need;state={stamps:d.stamps,need:d.need};
+    document.getElementById("total").textContent=d.total;document.getElementById("rewards").textContent=d.rewards;
+    if(changed){draw(d.stamps>prev?prev:null);if(d.stamps>prev){const c=document.getElementById("card");c.classList.remove("shine");void c.offsetWidth;c.classList.add("shine");
+      toast(d.full?"🎁 مبروك! مشروبك الجاي علينا":"☕ انضافلك ختم!");if(navigator.vibrate)navigator.vibrate(80)}else if(d.stamps<prev&&d.stamps===0)toast("صحتين! بلّشت بطاقة جديدة 🎁")}
+  }catch(e){}
+}
+setInterval(()=>{if(!document.hidden)refresh()},6000);
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)refresh()});
+{% if request.query_params.get('new') %}setTimeout(()=>toast("🎉 أهلاً فيك! هي بطاقتك، احفظها عالشاشة الرئيسية",3500),400);{% endif %}
+
+/* حفظ عالشاشة الرئيسية */
+const isIOS=/iphone|ipad|ipod/i.test(navigator.userAgent),standalone=matchMedia("(display-mode: standalone)").matches||navigator.standalone;
+let deferred=null;
+addEventListener("beforeinstallprompt",e=>{e.preventDefault();deferred=e;document.getElementById("installBtn").hidden=false});
+document.getElementById("installBtn").onclick=async()=>{if(!deferred)return;deferred.prompt();await deferred.userChoice;deferred=null;document.getElementById("installBtn").hidden=true};
+if(isIOS&&!standalone)document.getElementById("iosTip").hidden=false;
+
+/* عامل الخدمة والإشعارات */
+const b64=s=>{const p="=".repeat((4-s.length%4)%4),r=atob((s+p).replace(/-/g,"+").replace(/_/g,"/"));return Uint8Array.from([...r].map(c=>c.charCodeAt(0)))};
+const pushBtn=document.getElementById("pushBtn"),note=document.getElementById("pushNote");
+async function setupPush(){
+  if(!("serviceWorker" in navigator))return;
+  const reg=await navigator.serviceWorker.register("/sw.js",{scope:"/"});
+  navigator.serviceWorker.addEventListener("message",e=>{if(e.data&&e.data.type=="refresh")refresh()});
+  if(!("PushManager" in window)||!("Notification" in window)){
+    if(isIOS&&!standalone){note.hidden=false;note.textContent="بالآيفون: احفظ البطاقة عالشاشة الرئيسية أول، وافتحها من هونيك لتقدر تفعّل التذكيرات."}
+    return}
+  const sub=await reg.pushManager.getSubscription();
+  if(sub&&Notification.permission==="granted"){note.hidden=false;note.textContent="🔔 التذكيرات مفعّلة";
+    fetch(`/api/card/${TOKEN}/push`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(sub)});return}
+  if(Notification.permission==="denied"){note.hidden=false;note.textContent="التذكيرات مقفولة من إعدادات المتصفح.";return}
+  pushBtn.hidden=false;
+  pushBtn.onclick=async()=>{try{
+    const perm=await Notification.requestPermission();if(perm!=="granted"){toast("ما انسمح بالإشعارات");return}
+    const s=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64(VAPID)});
+    const r=await fetch(`/api/card/${TOKEN}/push`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(s)});
+    if(r.ok){pushBtn.hidden=true;note.hidden=false;note.textContent="🔔 التذكيرات مفعّلة";toast("تم ✓")}
+  }catch(e){toast("ما زبط تفعيل التذكيرات على هالجهاز")}};
+}
+setupPush();
+
+/* تعديل المعلومات */
+const ef=document.getElementById("editForm");
+document.getElementById("editBtn").onclick=()=>{ef.hidden=!ef.hidden};
+ef.onsubmit=async e=>{e.preventDefault();const f=new FormData(ef);const bd=f.get("d")&&f.get("m")?`${f.get("m")}-${f.get("d")}`:"";
+  const r=await fetch(`/api/card/${TOKEN}/profile`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({name:f.get("name"),birthday:bd,phone:f.get("phone")})});
+  if(r.ok){toast("انحفظت معلوماتك ✓");ef.hidden=true}else toast("ما انحفظت، جرّب كمان مرة")};
+}
+</script>
+{% endblock %}

@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% block title %}لوحة التحكم — {{ s.cafe_name }}{% endblock %}
+{% block head %}
+<style>
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+.top nav{display:flex;gap:8px;flex-wrap:wrap}.top nav a{height:42px;padding:0 14px;border-radius:12px;background:var(--card);border:1px solid var(--line);display:flex;align-items:center;text-decoration:none;color:var(--ink);font-size:14px}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px 16px}.kpi small{color:var(--mut);display:block;font-size:13px}.kpi b{display:block;font-size:30px;font-variant-numeric:tabular-nums;line-height:1.2}.kpi span{font-size:13px;color:var(--mut)}
+.kpi.dark{background:var(--cof);color:#FFF6EA;border:0}.kpi.dark small,.kpi.dark span{color:#e9dccb}
+.cols{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:14px;margin-top:14px}
+.bars{display:flex;align-items:flex-end;gap:6px;height:150px;padding-top:10px}
+.bar{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;height:100%;justify-content:flex-end}
+.bar i{display:block;width:100%;background:var(--cop);border-radius:6px 6px 2px 2px;min-height:2px}
+.bar span{font-size:11px;color:var(--mut)}.bar b{font-size:11px}
+table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:right;padding:8px 6px;border-bottom:1px solid var(--line)}th{color:var(--mut);font-weight:500}
+td.n{font-variant-numeric:tabular-nums}
+.ev{display:flex;justify-content:space-between;gap:8px;padding:7px 0;border-bottom:1px solid var(--line);font-size:14px}
+.scroll{overflow:auto;max-height:420px}
+.srch{display:flex;gap:8px;margin-bottom:10px}.srch input{flex:1;height:44px;border-radius:12px;border:1px solid var(--line);padding:0 12px;background:#fff}
+.srch button{width:90px;height:44px}
+.colors{display:flex;gap:10px}.colors input{height:50px;padding:4px}
+@media(max-width:900px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.cols{grid-template-columns:1fr}}
+@media(max-width:600px){.stack thead{display:none}.stack tr{display:grid;padding:8px 0;border-bottom:1px solid var(--line)}.stack td{border:0;padding:2px 0}}
+</style>
+{% endblock %}
+{% block body %}
+<main class="wrap wide">
+  <div class="top">
+    <div><h1>{{ s.cafe_name }}</h1><span class="mut">لوحة صاحب الكافيه</span></div>
+    <nav><a href="/staff">شاشة الكاشير</a><a href="/admin/poster" target="_blank">🖨 بوستر الكود</a><a href="/admin/export.csv">⬇ Excel</a><a href="/logout">خروج</a></nav>
+  </div>
+  {% if msg %}<div class="msg">{{ msg }}</div>{% endif %}
+
+  <section class="kpis">
+    <div class="kpi dark"><small>زبائن عندهم بطاقة</small><b>{{ st.cards }}</b><span>+{{ st.new_today }} اليوم</span></div>
+    <div class="kpi"><small>أختام اليوم</small><b>{{ st.stamps_today }}</b><span>كل ختم = مشروب</span></div>
+    <div class="kpi"><small>رجعوا خلال 30 يوم</small><b>{{ st.returning_pct }}%</b><span>من {{ st.active30 }} زبون نشط</span></div>
+    <div class="kpi"><small>مشروبات مجانية</small><b>{{ st.rewards_month }}</b><span>هالشهر · {{ st.rewards_total }} بالمجمل</span></div>
+  </section>
+
+  <section class="cols">
+    <div class="box"><h2>الأختام آخر 14 يوم</h2>
+      {% set mx = (daily|map(attribute=1)|max) or 1 %}
+      <div class="bars">{% for d,n in daily %}<div class="bar"><b>{{ n or '' }}</b><i style="height:{{ (n/mx*100)|round }}%"></i><span>{{ d[8:] }}</span></div>{% endfor %}</div>
+    </div>
+    <div class="box"><h2>آخر الحركات</h2>
+      <div class="scroll" style="max-height:200px">
+      {% for e in events %}<div class="ev"><span>{{ {'join':'🆕 بطاقة جديدة','stamp':'☕ ختم','redeem':'🎁 مشروب مجاني','offer':'📣 عرض','birthday':'🎂 عيد ميلاد','miss':'💌 اشتقنالك','stamp_undone':'↶ تراجع'}.get(e.kind,e.kind) }}{% if e.amount and e.amount>1 %} ×{{ e.amount }}{% endif %} — {{ e.name or e.code or '' }}</span><span class="mut">{{ e.at[5:16] }}</span></div>
+      {% else %}<p class="mut">لسا ما في حركات.</p>{% endfor %}
+      </div>
+    </div>
+  </section>
+
+  <section class="cols">
+    <div class="box"><h2>الزبائن</h2>
+      <form class="srch"><input name="q" value="{{ q }}" placeholder="ابحث بالاسم أو الرقم"><button class="btn o">بحث</button></form>
+      <div class="scroll"><table class="stack"><thead><tr><th>الاسم</th><th>الرقم</th><th>أختام</th><th>المجمل</th><th>مجاني</th><th>آخر زيارة</th></tr></thead><tbody>
+      {% for c in cards %}<tr><td>{{ c.name or '—' }}{% if c.birthday %} 🎂{% endif %}</td><td class="n">{{ c.code }}</td><td class="n">{{ c.stamps }}/{{ s.stamps_needed }}</td><td class="n">{{ c.total_stamps }}</td><td class="n">{{ c.rewards }}</td><td class="mut">{{ (c.last_visit or c.created)[:10] }}</td></tr>
+      {% else %}<tr><td colspan="6" class="mut">ما في زبائن لسا — اطبع البوستر وحطو عالصندوق.</td></tr>{% endfor %}
+      </tbody></table></div>
+    </div>
+    <div>
+      <form class="box" method="post" action="/admin/broadcast">
+        <h2>📣 ابعت عرض</h2>
+        <p class="mut small" style="margin-top:-4px">بيوصل لـ {{ st.push_subs }} زبون مفعّلين التذكيرات.</p>
+        <label class="fld"><span>العنوان</span><input name="title" required maxlength="60" placeholder="عرض اليوم ☕"></label>
+        <label class="fld"><span>النص</span><textarea name="body" required maxlength="180" placeholder="كل المشروبات الساخنة: ختمين بدل ختم لحتى الساعة 8"></textarea></label>
+        <button class="btn a">إرسال</button>
+      </form>
+      <form class="box" method="post" action="/admin/settings" style="margin-top:14px">
+        <h2>⚙ الإعدادات</h2>
+        <label class="fld"><span>اسم الكافيه</span><input name="cafe_name" value="{{ s.cafe_name }}" required></label>
+        <div class="row">
+          <label class="fld"><span>عدد الأختام للمجاني</span><input name="stamps_needed" type="number" min="2" max="20" value="{{ s.stamps_needed }}"></label>
+          <label class="fld"><span>الهدية</span><input name="reward_text" value="{{ s.reward_text }}"></label>
+        </div>
+        <label class="fld"><span>جملة الترحيب بصفحة التسجيل</span><input name="welcome_text" value="{{ s.welcome_text }}"></label>
+        <div class="fld"><span>الألوان (الأساسي والمميز)</span><div class="colors"><input type="color" name="color_primary" value="{{ s.color_primary }}" aria-label="اللون الأساسي"><input type="color" name="color_accent" value="{{ s.color_accent }}" aria-label="اللون المميز"></div></div>
+        <label class="fld"><span>رمز كاشير جديد (فاضي = بدون تغيير)</span><input name="staff_pin" inputmode="numeric" pattern="\d{4,8}"></label>
+        <label class="fld"><span>إيميل للتواصل (مطلوب لخدمة الإشعارات)</span><input name="contact_email" type="email" value="{{ s.contact_email or '' }}" dir="ltr"></label>
+        <button class="btn p">حفظ</button>
+      </form>
+    </div>
+  </section>
+</main>
+{% endblock %}

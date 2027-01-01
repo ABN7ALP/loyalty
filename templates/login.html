@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}دخول — {{ s.cafe_name }}{% endblock %}
+{% block body %}
+<main class="wrap" style="min-height:100vh;display:grid;place-items:center">
+  <form method="post" action="{{ '/staff/login' if who=='staff' else '/admin/login' }}" class="box" style="width:100%;text-align:center">
+    <img src="/icon.svg" alt="" width="64" height="64" style="border-radius:16px">
+    <h1 style="margin-top:10px">{{ s.cafe_name }}</h1>
+    <p class="mut">{{ 'شاشة الكاشير — اكتب الرمز' if who=='staff' else 'لوحة صاحب الكافيه' }}</p>
+    {% if error %}<div class="err">{{ error }}</div>{% endif %}
+    {% if who=='staff' %}
+      <label class="fld"><span>رمز الكاشير</span><input name="pin" type="password" inputmode="numeric" autofocus required style="text-align:center;font-size:24px;letter-spacing:8px"></label>
+    {% else %}
+      <label class="fld"><span>كلمة السر</span><input name="password" type="password" autofocus required></label>
+    {% endif %}
+    <button class="btn p">دخول</button>
+  </form>
+</main>
+{% endblock %}

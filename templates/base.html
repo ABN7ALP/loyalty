@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="{{ s.color_primary }}">
+<title>{% block title %}{{ s.cafe_name }}{% endblock %}</title>
+<link rel="icon" href="/icon.svg">
+<link rel="stylesheet" href="/static/style.css">
+<style>:root{--cof:{{ s.color_primary }};--cof2:color-mix(in srgb,{{ s.color_primary }} 70%,#fff 12%);--cop:{{ s.color_accent }}}</style>
+{% block head %}{% endblock %}
+</head>
+<body>
+{% block body %}{% endblock %}
+<script>
+function toast(t,ms){const e=document.createElement("div");e.className="toast";e.textContent=t;document.body.append(e);setTimeout(()=>e.remove(),ms||2400)}
+</script>
+{% block script %}{% endblock %}
+</body>
+</html>

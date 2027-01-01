@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}بوستر — {{ s.cafe_name }}{% endblock %}
+{% block head %}
+<style>
+@page{size:A5;margin:0}
+body{background:#ddd}
+.sheet{width:148mm;min-height:210mm;margin:16px auto;background:var(--cof);color:#FFF6EA;padding:14mm 12mm;display:flex;flex-direction:column;align-items:center;text-align:center;gap:6mm;border-radius:6px}
+.sheet h1{font-size:30px;margin:0}.sheet p{margin:0;font-size:18px;opacity:.92}
+.q{background:#fff;border-radius:18px;padding:12px;width:85mm}.q svg{display:block;width:100%;height:auto}
+.cups{display:flex;gap:8px;justify-content:center}.cups span{width:30px;height:30px;border-radius:9px;background:var(--cop)}.cups span.e{background:#ffffff22}
+.tip{font-size:14px!important;opacity:.75!important}
+.print{display:block;margin:0 auto 20px;width:200px}
+@media print{body{background:none}.print{display:none}.sheet{margin:0;border-radius:0}}
+</style>
+{% endblock %}
+{% block body %}
+<div class="sheet">
+  <img src="/icon.svg" alt="" width="64" height="64" style="border-radius:16px">
+  <h1>{{ s.cafe_name }}</h1>
+  <p>{{ s.welcome_text }}</p>
+  <div class="cups">{% for i in range(s.stamps_needed) %}<span></span>{% endfor %}<span class="e" style="display:grid;place-items:center;font-size:18px">🎁</span></div>
+  <div class="q">{{ qr | safe }}</div>
+  <p><b>وجّه كاميرا موبايلك على الكود</b></p>
+  <p class="tip">بدون تطبيق • بدون رقم موبايل • البطاقة بتنحفظ عالشاشة الرئيسية</p>
+</div>
+<button class="btn a print" onclick="window.print()">🖨 طباعة</button>
+{% endblock %}

@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}بطاقة أختامك — {{ s.cafe_name }}{% endblock %}
+{% block body %}
+<main class="wrap">
+  <div class="lcard" style="margin-bottom:18px">
+    <div class="lhd"><div><small>بطاقة ولاء</small><b>{{ s.cafe_name }}</b></div><img src="/icon.svg" alt="" width="42" height="42" style="border-radius:12px"></div>
+    <p style="margin:14px 0 4px;font-size:18px">{{ s.welcome_text }}</p>
+    <p style="margin:0;opacity:.8;font-size:14px">بدون تطبيق، وبدون رقم موبايل.</p>
+  </div>
+  <form method="post" class="box">
+    <h2>خود بطاقتك ☕</h2>
+    <label class="fld"><span>اسمك (اختياري)</span><input name="name" maxlength="40" autocomplete="given-name"></label>
+    <div class="fld"><span>عيد ميلادك (اختياري) — منبعتلك هدية فيه 🎂</span>
+      <div class="row">
+        <select name="bday_d" aria-label="اليوم"><option value="">اليوم</option>{% for d in range(1,32) %}<option>{{ d }}</option>{% endfor %}</select>
+        <select name="bday_m" aria-label="الشهر"><option value="">الشهر</option>
+          {% for m in ["كانون الثاني","شباط","آذار","نيسان","أيار","حزيران","تموز","آب","أيلول","تشرين الأول","تشرين الثاني","كانون الأول"] %}<option value="{{ loop.index }}">{{ m }}</option>{% endfor %}
+        </select>
+      </div>
+    </div>
+    <button class="btn p">احصل على بطاقتي</button>
+  </form>
+</main>
+{% endblock %}

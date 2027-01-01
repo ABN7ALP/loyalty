@@ -1,0 +1,13 @@
+[Unit]
+Description=Cafe loyalty cards
+After=network.target
+
+[Service]
+WorkingDirectory=/opt/loyalty
+Environment=PUBLIC_URL=https://cards.example.com
+ExecStart=/usr/bin/python3 -m uvicorn app:app --host 127.0.0.1 --port 8000 --proxy-headers
+Restart=always
+User=www-data
+
+[Install]
+WantedBy=multi-user.target

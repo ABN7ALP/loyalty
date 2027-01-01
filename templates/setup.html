@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}إعداد النظام{% endblock %}
+{% block body %}
+<main class="wrap">
+  <h1>أهلاً 👋 خلّينا نجهّز النظام</h1>
+  <p class="mut">هالصفحة بتطلع مرة وحدة بس، أول تشغيل.</p>
+  {% if error %}<div class="err">{{ error }}</div>{% endif %}
+  <form method="post" class="box">
+    <label class="fld"><span>اسم الكافيه</span><input name="cafe_name" required maxlength="40" placeholder="مثلاً: كافيه الياسمين"></label>
+    <label class="fld"><span>كلمة سر المدير (لوحة صاحب الكافيه) — 6 أحرف على الأقل</span><input name="admin_pw" type="password" required minlength="6" autocomplete="new-password"></label>
+    <label class="fld"><span>رمز الكاشير (4 لـ 8 أرقام) — بيستعملو الموظف لإضافة الأختام</span><input name="staff_pin" inputmode="numeric" pattern="\d{4,8}" required></label>
+    <button class="btn p">حفظ وبدء الاستخدام</button>
+  </form>
+</main>
+{% endblock %}

@@ -1,6 +1,0 @@
-{
-  "appId": "com.debtbook.shop",
-  "appName": "دفتر الديون",
-  "webDir": "www",
-  "android": { "backgroundColor": "#1C1B19" }
-}
